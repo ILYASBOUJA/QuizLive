@@ -9,4 +9,5 @@
 - [x] Middleware de protection verifierProfesseur (server/middleware/auth.js).
 - [x] Generation de code session unique a 6 chiffres (genererCode) dans server/utils/securiteSession.js.
 - [x] Validation des pseudonymes (verifierPseudo) et blocage des appareils exclus (verifierAppareilExclu).
-- [ ] Verification manuelle des reponses API (401, 409, 429) et captures d ecran de preuve.
+- [x] Verification manuelle des reponses API (401, 409, 429) verifiee.
+
