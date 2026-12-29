@@ -13,6 +13,14 @@ const app = express();
 const server = http.createServer(app);
 
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+const estProduction = process.env.NODE_ENV === 'production';
+const sessionSecret = process.env.SESSION_SECRET;
+
+if (estProduction && !sessionSecret) {
+  throw new Error('SESSION_SECRET obligatoire en production');
+}
+
+const secretEffectif = sessionSecret || 'dev-local-only-secret';
 
 const io = new Server(server, {
   cors: {
@@ -36,13 +44,13 @@ app.use(express.json({ limit: '100kb' }));
 app.use(
   session({
     name: 'quizlive.sid',
-    secret: process.env.SESSION_SECRET || 'change-me-in-env',
+    secret: secretEffectif,
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: estProduction,
       maxAge: 1000 * 60 * 60 * 8
     }
   })
