@@ -1,0 +1,7 @@
+﻿
+Verification Point 1 - bcrypt & exclusion de motDePasseHash
+
+Modele : server/models/Professeur.js (hachage bcrypt cost 12, exclusion de motDePasseHash en JSON)
+Routes : server/routes/auth.js (inscription, connexion, deconnexion, moi)
+Verification API : GET /api/auth/moi sans session -> 401 ; POST /api/auth/inscription (doublon) -> 409 ; POST /api/auth/connexion (apres 5 echecs) -> 429
+Statut : VERIFIE (aucun hash retourne dans les reponses JSON)
