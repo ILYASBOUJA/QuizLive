@@ -1,0 +1,2 @@
+question:affichee payload: {"numero":1,"texte":"Quelle organite assure la respiration cellulaire ?","reponses":["Noyau","Mitochondrie","Ribosome","Vacuole"],"temps":20}
+contains bonneReponse: false

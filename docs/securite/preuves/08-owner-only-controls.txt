@@ -1,0 +1,16 @@
+session:demarrer | intrus: {
+  autorise: false,
+  raison: 'Action r├®serv├®e au professeur propri├®taire de la session'
+} | proprietaire: { autorise: true }
+session:suivante | intrus: {
+  autorise: false,
+  raison: 'Action r├®serv├®e au professeur propri├®taire de la session'
+} | proprietaire: { autorise: true }
+session:verrouiller | intrus: {
+  autorise: false,
+  raison: 'Action r├®serv├®e au professeur propri├®taire de la session'
+} | proprietaire: { autorise: true }
+joueur:exclure | intrus: {
+  autorise: false,
+  raison: 'Action r├®serv├®e au professeur propri├®taire de la session'
+} | proprietaire: { autorise: true }

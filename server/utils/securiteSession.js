@@ -163,6 +163,34 @@ function reinitialiserTentativesCode(appareilId) {
   tentativesCodeParAppareil.delete(String(appareilId));
 }
 
+function calculerPointsServeur({ estCorrecte, tempsRestantMs, tempsTotalMs }) {
+  if (!estCorrecte) return 0;
+  const total = Math.max(1, Number(tempsTotalMs) || 1);
+  const restant = Math.max(0, Math.min(total, Number(tempsRestantMs) || 0));
+  const bonusVitesse = Math.round(500 * (restant / total));
+  return 500 + bonusVitesse;
+}
+
+function construirePayloadQuestionAffichee(question, numero) {
+  return {
+    numero,
+    texte: question.texte,
+    reponses: Array.isArray(question.reponses) ? question.reponses : [],
+    temps: question.temps
+  };
+}
+
+function verifierProprietaireSession(code, professeurId) {
+  const session = sessionsActives.get(String(code));
+  if (!session) {
+    return { autorise: false, raison: 'Session introuvable' };
+  }
+  if (!professeurId || String(session.professeurId) !== String(professeurId)) {
+    return { autorise: false, raison: 'Action réservée au professeur propriétaire de la session' };
+  }
+  return { autorise: true };
+}
+
 module.exports = {
   genererCode,
   verifierPseudo,
@@ -172,5 +200,8 @@ module.exports = {
   verifierAccesSession,
   verifierTentativeCode,
   enregistrerEchecCode,
-  reinitialiserTentativesCode
+  reinitialiserTentativesCode,
+  calculerPointsServeur,
+  construirePayloadQuestionAffichee,
+  verifierProprietaireSession
 };
