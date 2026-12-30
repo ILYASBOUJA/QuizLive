@@ -1,0 +1,4 @@
+Simulation: 50 joueurs (cible)
+Audit log: server/utils/auditLog.js -> logs/audit.log
+Script: scripts/simuler-50-joueurs.js
+Encoding: UTF-8 sans BOM, EOL: LF
