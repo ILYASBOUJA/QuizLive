@@ -1,9 +1,20 @@
-﻿const express = require('express');
+const express = require('express');
 const bcrypt = require('bcrypt');
 const rateLimit = require('express-rate-limit');
 const Professeur = require('../models/Professeur');
 
 const router = express.Router();
+
+function logAudit(req, evenement, details = {}) {
+  const auditLog = req.app?.locals?.auditLog;
+  if (typeof auditLog === 'function') {
+    auditLog(evenement, details);
+  }
+}
+
+function ipHint(req) {
+  return req.ip ? String(req.ip).slice(0, 12) : 'inconnu';
+}
 
 const connexionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -11,6 +22,13 @@ const connexionLimiter = rateLimit({
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (req, res, _next, options) => {
+    logAudit(req, 'AUTH_RATE_LIMITED', {
+      route: '/api/auth/connexion',
+      ipHint: ipHint(req)
+    });
+    return res.status(options.statusCode).json(options.message);
+  },
   message: {
     erreur: 'Trop de tentatives de connexion. Réessayez dans 15 minutes.'
   }
@@ -57,17 +75,30 @@ router.post('/connexion', connexionLimiter, async (req, res) => {
   try {
     const { email, motDePasse } = req.body || {};
     if (!email || !motDePasse) {
+      logAudit(req, 'AUTH_LOGIN_FAILED', {
+        raison: 'champs_manquants',
+        ipHint: ipHint(req)
+      });
       return res.status(400).json({ erreur: 'Email et mot de passe requis' });
     }
 
     const emailNormalise = String(email).trim().toLowerCase();
     const professeur = await Professeur.findOne({ email: emailNormalise });
     if (!professeur) {
+      logAudit(req, 'AUTH_LOGIN_FAILED', {
+        raison: 'compte_introuvable',
+        ipHint: ipHint(req)
+      });
       return res.status(401).json({ erreur: 'Identifiants invalides' });
     }
 
     const valide = await bcrypt.compare(String(motDePasse), professeur.motDePasseHash);
     if (!valide) {
+      logAudit(req, 'AUTH_LOGIN_FAILED', {
+        raison: 'mot_de_passe_invalide',
+        professeurId: professeur._id.toString(),
+        ipHint: ipHint(req)
+      });
       return res.status(401).json({ erreur: 'Identifiants invalides' });
     }
 
@@ -77,6 +108,12 @@ router.post('/connexion', connexionLimiter, async (req, res) => {
       }
       req.session.professeurId = professeur._id.toString();
       req.session.professeurNom = professeur.nom;
+
+      logAudit(req, 'AUTH_LOGIN_SUCCESS', {
+        professeurId: professeur._id.toString(),
+        ipHint: ipHint(req)
+      });
+
       return res.json({
         professeur: { id: professeur._id, nom: professeur.nom, email: professeur.email }
       });
@@ -87,11 +124,15 @@ router.post('/connexion', connexionLimiter, async (req, res) => {
 });
 
 router.post('/deconnexion', (req, res) => {
+  const professeurId = req.session?.professeurId;
   req.session.destroy((err) => {
     if (err) {
       return res.status(500).json({ erreur: 'Erreur lors de la déconnexion' });
     }
     res.clearCookie('quizlive.sid');
+    if (professeurId) {
+      logAudit(req, 'AUTH_LOGOUT', { professeurId: String(professeurId) });
+    }
     return res.json({ statut: 'deconnecte' });
   });
 });

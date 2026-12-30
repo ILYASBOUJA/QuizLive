@@ -8,6 +8,8 @@ const helmet = require('helmet');
 const session = require('express-session');
 
 const authRoutes = require('./routes/auth');
+const { enregistrerEvenementAudit } = require('./utils/auditLog');
+const { verifierProprietaireSession } = require('./utils/securiteSession');
 
 const app = express();
 const server = http.createServer(app);
@@ -31,6 +33,7 @@ const io = new Server(server, {
 });
 
 app.set('trust proxy', 1);
+app.locals.auditLog = enregistrerEvenementAudit;
 
 app.use(helmet());
 app.use(
@@ -62,11 +65,78 @@ app.get('/api/sante', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 
+// Registre léger en mémoire pour les sessions actives (à remplacer/synchroniser avec la base si besoin)
+const sessionsActives = new Map();
+
 io.on('connection', (socket) => {
   console.log('Nouveau client connecté :', socket.id);
 
   socket.on('message_test', (data) => {
     io.emit('message_test', data);
+  });
+
+  socket.on('session:creer', ({ codeSession, proprietaireId } = {}) => {
+    if (!codeSession || !proprietaireId) return;
+    sessionsActives.set(codeSession, { proprietaireId });
+    socket.join(codeSession);
+
+    enregistrerEvenementAudit('SESSION_CREATED', {
+      codeSession,
+      proprietaireId,
+      socketId: socket.id
+    });
+  });
+
+  socket.on('session:terminer', ({ codeSession, demandeurId, motif = 'fin_normale' } = {}) => {
+    const sessionCourante = sessionsActives.get(codeSession);
+    const estAutorise = verifierProprietaireSession
+      ? verifierProprietaireSession(sessionCourante, demandeurId)
+      : sessionCourante && sessionCourante.proprietaireId === demandeurId;
+
+    if (!estAutorise) {
+      enregistrerEvenementAudit('SOCKET_OWNER_ACTION_DENIED', {
+        socketId: socket.id,
+        codeSession: codeSession || 'inconnu',
+        action: 'session:terminer'
+      });
+      return;
+    }
+
+    sessionsActives.delete(codeSession);
+    io.to(codeSession).emit('session:terminee', { codeSession, motif });
+
+    enregistrerEvenementAudit('SESSION_ENDED', {
+      codeSession,
+      motif,
+      socketId: socket.id
+    });
+  });
+
+  socket.on('question:demarrer', ({ codeSession, demandeurId, questionPublique } = {}) => {
+    const sessionCourante = sessionsActives.get(codeSession);
+    const estAutorise = verifierProprietaireSession
+      ? verifierProprietaireSession(sessionCourante, demandeurId)
+      : sessionCourante && sessionCourante.proprietaireId === demandeurId;
+
+    if (!estAutorise) {
+      enregistrerEvenementAudit('SOCKET_OWNER_ACTION_DENIED', {
+        socketId: socket.id,
+        codeSession: codeSession || 'inconnu',
+        action: 'question:demarrer'
+      });
+      return;
+    }
+
+    // Sécurité : exclure explicitement bonneReponse avant diffusion
+    const payloadSansReponse = questionPublique
+      ? (() => {
+          const copie = { ...questionPublique };
+          delete copie.bonneReponse;
+          return copie;
+        })()
+      : {};
+
+    io.to(codeSession).emit('question:affichee', payloadSansReponse);
   });
 });
 
